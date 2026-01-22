@@ -1,0 +1,26 @@
+{
+  "alice": {
+    "typical_ips": ["192.168.1.100", "203.45.67.89"],
+    "typical_hours": [9,10,11,12,13,14,15,16,17],
+    "typical_locations": ["New Delhi", "Bangalore"],
+    "max_failed_5min": 2,
+    "max_failed_1hour": 5,
+    "avg_login_frequency": 1.8
+  },
+  "bob": {
+    "typical_ips": ["10.0.0.50", "172.16.0.20"],
+    "typical_hours": [14,15,16,17,18],
+    "typical_locations": ["Chennai", "Hyderabad"],
+    "max_failed_5min": 1,
+    "max_failed_1hour": 3,
+    "avg_login_frequency": 2.1
+  },
+  "admin": {
+    "typical_ips": ["127.0.0.1"],
+    "typical_hours": [8,9,10,11],
+    "typical_locations": ["Local"],
+    "max_failed_5min": 0,
+    "max_failed_1hour": 0,
+    "avg_login_frequency": 0.5
+  }
+}

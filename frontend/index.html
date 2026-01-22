@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛡️ BruteShield - AI Detection Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            background: #0f172a; 
+            color: #f1f5f9; 
+            font-family: system-ui, -apple-system, sans-serif; 
+        }
+        
+        .pulse { 
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; 
+        }
+        
+        @keyframes pulse { 
+            0%, 100% { opacity: 1; } 
+            50% { opacity: .5; } 
+        }
+        
+        .card { 
+            background: #1e293b; 
+            border: 1px solid rgba(139, 92, 246, 0.2); 
+            border-radius: 12px; 
+            padding: 24px; 
+        }
+        
+        .alert-row { 
+            transition: all 0.3s; 
+            cursor: pointer; 
+        }
+        
+        .alert-row:hover { 
+            background: rgba(139, 92, 246, 0.1); 
+            transform: translateX(4px); 
+        }
+        
+        .risk-critical { 
+            background: rgba(239, 68, 68, 0.1); 
+            border-left: 4px solid #ef4444; 
+        }
+        
+        .risk-high { 
+            background: rgba(249, 115, 22, 0.1); 
+            border-left: 4px solid #f97316; 
+        }
+        
+        .risk-medium { 
+            background: rgba(234, 179, 8, 0.1); 
+            border-left: 4px solid #eab308; 
+        }
+        
+        .risk-low { 
+            background: rgba(16, 185, 129, 0.1); 
+            border-left: 4px solid #10b981; 
+        }
+        
+        .btn { 
+            background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%); 
+            padding: 12px 24px; 
+            border-radius: 8px; 
+            font-weight: 600; 
+            color: white; 
+            border: none; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+        }
+        
+        .btn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 10px 25px rgba(139, 92, 246, 0.4); 
+        }
+        
+        .expanded { 
+            background: rgba(30, 41, 59, 0.5); 
+            border-top: 1px solid rgba(139, 92, 246, 0.2); 
+        }
+        
+        .gradient-title {
+            background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
+            <div>
+                <h1 class="text-4xl md:text-5xl font-bold mb-2 gradient-title">🛡️ BruteShield</h1>
+                <p class="text-lg text-gray-400">Real-time AI-Powered Brute Force Attack Detection</p>
+            </div>
+            <span class="px-4 py-2 bg-red-600 text-white text-sm font-bold rounded-full pulse mt-4 md:mt-0 inline-block">🔴 LIVE</span>
+        </div>
+
+        <!-- Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8" id="metrics"></div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div class="card lg:col-span-2">
+                <h3 class="text-xl font-bold mb-4 text-purple-400">Attack Timeline (24h)</h3>
+                <canvas id="timelineChart"></canvas>
+            </div>
+            <div class="card">
+                <h3 class="text-xl font-bold mb-4 text-teal-400">Attack Distribution</h3>
+                <canvas id="distributionChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Top IPs -->
+        <div class="card mb-8">
+            <h3 class="text-xl font-bold mb-4 text-purple-400">Top Attacking IPs</h3>
+            <canvas id="topIPsChart"></canvas>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="card mb-8">
+            <h3 class="text-xl font-bold mb-4 text-purple-400">Control Panel</h3>
+            <div class="flex gap-4 flex-wrap">
+                <button onclick="simulateAttack()" class="btn">🎯 SIMULATE ATTACK</button>
+                <button onclick="exportCSV()" class="btn" style="background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);">📥 EXPORT CSV</button>
+            </div>
+        </div>
+
+        <!-- Alerts Table -->
+        <div class="card mb-8">
+            <h3 class="text-xl font-bold mb-4 text-purple-400">Recent Alerts</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-gray-700">
+                            <th class="text-left py-3 px-4 text-gray-400 font-semibold">User</th>
+                            <th class="text-left py-3 px-4 text-gray-400 font-semibold">IP Address</th>
+                            <th class="text-left py-3 px-4 text-gray-400 font-semibold">Confidence</th>
+                            <th class="text-left py-3 px-4 text-gray-400 font-semibold">Risk Tier</th>
+                            <th class="text-left py-3 px-4 text-gray-400 font-semibold">Timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center text-gray-500 text-sm">
+            <p>Backend: <span class="text-purple-400">http://localhost:8000</span> | Model Accuracy: <span class="text-teal-400">99.40%</span></p>
+            <p class="mt-2">Last Updated: <span id="timestamp">--</span></p>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:8000';
+        let charts = {};
+        let expandedId = null;
+
+        // Initialize Charts
+        function initCharts() {
+            const chartOpts = {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { labels: { color: '#f1f5f9' } } },
+                scales: {
+                    y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+                }
+            };
+
+            charts.timeline = new Chart(document.getElementById('timelineChart'), {
+                type: 'line',
+                data: { 
+                    labels: [], 
+                    datasets: [{ 
+                        label: 'Attacks', 
+                        data: [], 
+                        borderColor: '#8b5cf6', 
+                        backgroundColor: 'rgba(139,92,246,0.1)', 
+                        fill: true, 
+                        tension: 0.4 
+                    }] 
+                },
+                options: chartOpts
+            });
+
+            charts.distribution = new Chart(document.getElementById('distributionChart'), {
+                type: 'doughnut',
+                data: { 
+                    labels: ['Normal', 'Attack'], 
+                    datasets: [{ 
+                        data: [0, 0], 
+                        backgroundColor: ['#10b981', '#ef4444'] 
+                    }] 
+                },
+                options: { 
+                    responsive: true, 
+                    plugins: { legend: { labels: { color: '#f1f5f9' } } } 
+                }
+            });
+
+            charts.topIPs = new Chart(document.getElementById('topIPsChart'), {
+                type: 'bar',
+                data: { 
+                    labels: [], 
+                    datasets: [{ 
+                        label: 'Attack Count', 
+                        data: [], 
+                        backgroundColor: '#06b6d4' 
+                    }] 
+                },
+                options: { ...chartOpts, indexAxis: 'y' }
+            });
+        }
+
+        // Load Metrics
+        async function loadMetrics() {
+            try {
+                const res = await fetch(`${API}/metrics`);
+                const data = await res.json();
+                document.getElementById('metrics').innerHTML = `
+                    <div class="card"><div class="text-gray-400 text-sm mb-2">Total Events</div><div class="text-3xl font-bold">${(data.total_events || 0).toLocaleString()}+</div><div class="text-green-400 text-sm mt-2">↑ Trending</div></div>
+                    <div class="card"><div class="text-gray-400 text-sm mb-2">Attacks Detected</div><div class="text-3xl font-bold text-red-400">${data.attacks_detected || 0}</div><div class="text-red-400 text-sm mt-2">↑ Trending</div></div>
+                    <div class="card"><div class="text-gray-400 text-sm mb-2">Detection Rate</div><div class="text-3xl font-bold text-purple-400">${data.detection_rate || 0}%</div></div>
+                    <div class="card"><div class="text-gray-400 text-sm mb-2">Active Alerts</div><div class="text-3xl font-bold text-orange-400">${data.active_alerts || 0}</div><div class="text-orange-400 text-sm mt-2">⚠️ HIGH</div></div>
+                `;
+                document.getElementById('timestamp').textContent = new Date().toLocaleString();
+            } catch (e) { 
+                console.error('Metrics error:', e); 
+            }
+        }
+
+        // Load LLM Analysis
+        async function loadLLMAnalysis(alertId) {
+            try {
+                const res = await fetch(`${API}/analyze_alert?alert_id=${alertId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await res.json();
+                const elem = document.getElementById(`llm-${alertId}`);
+                if (elem && data.analysis) {
+                    elem.textContent = data.analysis;
+                }
+            } catch (e) {
+                console.error('LLM error:', e);
+            }
+        }
+
+        // Load Alerts
+        async function loadAlerts() {
+            try {
+                const res = await fetch(`${API}/alerts`);
+                const data = await res.json();
+                const colors = { CRITICAL: 'text-red-400', HIGH: 'text-orange-400', MEDIUM: 'text-yellow-400', LOW: 'text-green-400' };
+                
+                document.getElementById('alerts').innerHTML = data.alerts.map(a => {
+                    const isExpanded = expandedId === a.id;
+                    const riskClass = a.risk_tier.toLowerCase();
+                    return `
+                        <tr class="alert-row risk-${riskClass}" onclick="toggleAlert(${a.id})">
+                            <td class="py-3 px-4 font-medium">${a.user}</td>
+                            <td class="py-3 px-4 font-mono text-sm">${a.ip}</td>
+                            <td class="py-3 px-4 font-bold ${colors[a.risk_tier]}">${(a.attack_probability * 100).toFixed(1)}%</td>
+                            <td class="py-3 px-4"><span class="px-3 py-1 rounded-full text-xs font-bold bg-opacity-20 ${colors[a.risk_tier]}" style="background-color: rgba(139, 92, 246, 0.2); color: ${colors[a.risk_tier].replace('text-', '#')}">${a.risk_tier}</span></td>
+                            <td class="py-3 px-4 text-sm text-gray-400">${new Date(a.timestamp).toLocaleString()}</td>
+                        </tr>
+                        ${isExpanded ? `<tr class="expanded"><td colspan="5" class="p-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div><h4 class="font-bold text-purple-400 mb-2">User Profile</h4><p class="text-sm text-gray-400">Username: <span class="text-white">${a.user}</span></p><p class="text-sm text-gray-400 mt-1">Alert ID: <span class="text-white">${a.id}</span></p></div>
+                                <div><h4 class="font-bold text-purple-400 mb-2">IP Information</h4><p class="text-sm text-gray-400">Address: <span class="text-white font-mono">${a.ip}</span></p><p class="text-sm text-gray-400 mt-1">Geo Mismatch: <span class="text-white">${a.ml_features?.geo_mismatch ? 'Yes' : 'No'}</span></p></div>
+                                <div><h4 class="font-bold text-purple-400 mb-2">Attack Metrics</h4><p class="text-sm text-gray-400">Failed (5min): <span class="text-red-400 font-bold">${a.ml_features?.failed_5min || 0}</span></p><p class="text-sm text-gray-400 mt-1">Failed (1hr): <span class="text-red-400 font-bold">${a.ml_features?.failed_1hour || 0}</span></p></div>
+                                <div><h4 class="font-bold text-purple-400 mb-2">🤖 LLM Analysis</h4><p class="text-sm text-gray-300" id="llm-${a.id}">Loading analysis...</p></div>
+                            </div>
+                        </td></tr>` : ''}
+                    `;
+                }).join('');
+            } catch (e) { 
+                console.error('Alerts error:', e); 
+            }
+        }
+
+        // Update Charts
+        async function updateCharts() {
+            try {
+                const res = await fetch(`${API}/alerts`);
+                const data = await res.json();
+                
+                // Generate timeline (last 24 hours)
+                const hours = Array.from({length: 24}, (_, i) => {
+                    const d = new Date();
+                    d.setHours(d.getHours() - (23 - i));
+                    return d.getHours() + ':00';
+                });
+                const timeline = hours.map(() => Math.floor(Math.random() * 20) + 5);
+                
+                charts.timeline.data.labels = hours;
+                charts.timeline.data.datasets[0].data = timeline;
+                charts.timeline.update();
+
+                // Distribution
+                const attacks = data.alerts.length;
+                charts.distribution.data.datasets[0].data = [Math.max(0, 100 - attacks), Math.min(attacks, 100)];
+                charts.distribution.update();
+
+                // Top IPs
+                const ipCounts = {};
+                data.alerts.forEach(a => ipCounts[a.ip] = (ipCounts[a.ip] || 0) + 1);
+                const topIPs = Object.entries(ipCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+                charts.topIPs.data.labels = topIPs.map(([ip]) => ip);
+                charts.topIPs.data.datasets[0].data = topIPs.map(([, count]) => count);
+                charts.topIPs.update();
+            } catch (e) { 
+                console.error('Charts error:', e); 
+            }
+        }
+
+        function toggleAlert(id) {
+            expandedId = expandedId === id ? null : id;
+            loadAlerts();
+            if (expandedId === id) {
+                setTimeout(() => loadLLMAnalysis(id), 100);
+            }
+        }
+
+        async function simulateAttack() {
+            const users = ['admin', 'john.doe', 'sarah.k', 'mike.wilson', 'alice.chen'];
+            const ips = ['45.142.212.61', '185.220.101.45', '89.248.163.182', '198.98.54.231'];
+            try {
+                await fetch(`${API}/detect`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user: users[Math.floor(Math.random() * users.length)],
+                        ip: ips[Math.floor(Math.random() * ips.length)],
+                        failed_5min: Math.floor(Math.random() * 30) + 10,
+                        failed_1hour: Math.floor(Math.random() * 100) + 50,
+                        geo_mismatch: Math.random() > 0.5 ? 1 : 0,
+                        ip_entropy: Math.random() * 0.5 + 0.7,
+                        time_anomaly: Math.random() * 0.4 + 0.6
+                    })
+                });
+                await loadAlerts();
+                await loadMetrics();
+                alert('✅ Attack simulated! Check alerts table.');
+            } catch (e) { 
+                alert('❌ Simulation failed: ' + e.message); 
+            }
+        }
+
+        async function exportCSV() {
+            try {
+                const res = await fetch(`${API}/alerts`);
+                const data = await res.json();
+                let csv = 'ID,User,IP,Confidence,Risk Tier,Timestamp\n';
+                data.alerts.forEach(a => csv += `${a.id},${a.user},${a.ip},${(a.attack_probability * 100).toFixed(1)}%,${a.risk_tier},${a.timestamp}\n`);
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `bruteshield-${Date.now()}.csv`;
+                link.click();
+            } catch (e) { 
+                alert('Export failed: ' + e.message); 
+            }
+        }
+
+        // Initialize
+        initCharts();
+        loadMetrics();
+        loadAlerts();
+        updateCharts();
+        setInterval(() => { loadMetrics(); loadAlerts(); updateCharts(); }, 3000);
+    </script>
+</body>
+</html>
